@@ -8,7 +8,7 @@ import { resultadosPermitir } from './views/mas.js';
 import { FIREBASE, VAPID } from './config.js';
 import { iniciarFirebase, entrarConGoogle, salir, activarNotificaciones, renovarAvisos } from './firebase.js';
 import { procesarEntrante, procesarEstado, esDuplicado } from './domain/entrantes.js';
-import { recurrentesPendientes, proximosPagos } from './domain/resumen.js';
+import { recurrentesPendientes, proximosPagos, idFijo } from './domain/resumen.js';
 import { normalizar } from './domain/categorias.js';
 import { estadoTarjeta, movimientoDeAjuste, ultimoCorte } from './domain/tarjetas.js';
 import { saldoCuenta, vincularPagos } from './domain/cuentas.js';
@@ -414,6 +414,21 @@ const FORMULARIOS = {
     if (saldoHoy != null && saldoHoy !== saldoCuenta(previo, store.lista('movimientos'), hoyISO())) Object.assign(c, { saldoInicial: saldoHoy, fechaSaldo: hoyISO(), saldoMomento: Date.now() });
     store.guardar('cuentas', c);
     vincularOrigenes();
+  },
+
+  // Pago fijo pagado (antes de su día o el mismo día): se anota con el id de ese mes, así la app no lo vuelve a
+  // anotar en su día y la agenda pasa al del mes siguiente
+  fijo(f, form) {
+    const r = store.obtener('recurrentes', form.dataset.id);
+    if (!r) return 'Ya no existe este pago fijo';
+    const monto = num(f.monto);
+    if (!monto || monto <= 0) return 'Escribe el monto';
+    const id = idFijo(r, form.dataset.fecha);
+    store.guardar('movimientos', {
+      ...(store.obtener('movimientos', id) || { creado: Date.now() }), id, fecha: f.fecha || hoyISO(), monto, tipo: r.tipo || 'gasto',
+      cuentaId: f.cuentaGasto, desdeId: null, categoriaId: r.categoriaId || 'otros', comercio: r.nombre, origen: 'fijo', recurrenteId: r.id, revisar: false,
+    });
+    return { ok: `${r.nombre}: pagado` };
   },
 
   // Mover dinero entre tus cuentas: no es gasto ni ingreso, solo cambia dónde está

@@ -52,6 +52,9 @@ export function estadoPresupuestos(presupuestos, movs, mes, hoy) {
 
 // Pagos fijos: { id, nombre, monto, dia, tipo ('gasto'|'pago'|'ingreso'), cuentaId, desdeId, categoriaId, desde, activo }
 // Devuelve los movimientos que ya tocaba crear (uno por mes, con id fijo para no repetirlos).
+// Id del movimiento de un pago fijo en un mes: uno por mes, así no se anota dos veces
+export const idFijo = (r, fecha) => `rec_${r.id}_${fecha.slice(0, 7)}`;
+
 export function recurrentesPendientes(recurrentes, idsExistentes, hoy) {
   const nuevos = [];
   for (const r of recurrentes) {
@@ -61,7 +64,7 @@ export function recurrentesPendientes(recurrentes, idsExistentes, hoy) {
       const fecha = fechaConDia(inicio.getFullYear(), inicio.getMonth() + k, r.dia);
       if (fecha > hoy) break;
       if (fecha < r.desde) continue;
-      const id = `rec_${r.id}_${fecha.slice(0, 7)}`;
+      const id = idFijo(r, fecha);
       if (idsExistentes.has(id)) continue;
       nuevos.push({
         id, fecha, monto: r2(r.monto), tipo: r.tipo || 'gasto', cuentaId: r.cuentaId, desdeId: r.desdeId || null,
@@ -101,7 +104,9 @@ export function proximosPagos({ tarjetas, prestamos, recurrentes, movs, estadosD
   }
   for (const r of recurrentes) {
     if (r.activo === false || r.tipo === 'ingreso' || prestamos.some(p => p.id === r.cuentaId)) continue;
-    const fecha = proximaFechaRecurrente(r, hoy);
+    // Si el de este mes ya está anotado (lo pagaste antes, o la app lo anotó en su día), el siguiente es el del otro mes
+    let fecha = proximaFechaRecurrente(r, hoy);
+    if (movs.some(m => m.id === idFijo(r, fecha))) fecha = fechaConDia(deISO(fecha).getFullYear(), deISO(fecha).getMonth() + 1, r.dia);
     if (fecha <= hasta) lista.push({ fecha, titulo: r.nombre, detalle: 'Pago fijo', monto: r.monto, tipo: 'fijo', id: r.id });
   }
   // Por fecha; el mismo día, primero el más caro (el que más intereses costaría si se pasa)

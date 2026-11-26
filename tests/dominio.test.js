@@ -492,3 +492,13 @@ test('¿me lo puedo permitir?: si ya falta dinero, la tarjeta (que no lo empeora
   assert.equal(f.efectivo.veredicto, 'no');
   assert.equal(f.tarjeta.veredicto, 'aprieta');
 });
+
+test('pago fijo ya pagado este mes: la agenda pasa al del mes siguiente', () => {
+  const r = { id: 'cu', nombre: 'Cuchubal', tipo: 'gasto', monto: 60, dia: 28, cuentaId: 'efectivo', desde: '2026-10-01' };
+  const base = { tarjetas: [], prestamos: [], recurrentes: [r] };
+  assert.equal(proximosPagos({ ...base, movs: [] }, '2026-11-26', 40).find(x => x.id === 'cu').fecha, '2026-11-28');
+  const pagado = { id: 'rec_cu_2026-11', tipo: 'gasto', monto: 60, fecha: '2026-11-26', cuentaId: 'efectivo' };
+  assert.equal(proximosPagos({ ...base, movs: [pagado] }, '2026-11-26', 40).find(x => x.id === 'cu').fecha, '2026-12-28');
+  // Y la app no lo vuelve a anotar en su día
+  assert.equal(recurrentesPendientes([r], new Set(['rec_cu_2026-10', 'rec_cu_2026-11']), '2026-11-28').length, 0);
+});

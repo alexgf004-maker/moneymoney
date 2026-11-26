@@ -87,11 +87,13 @@ function tarjetaPago(p, agenda, hoy) {
       ${anillo}
     </div>
     ${otrosUrgentes.length ? `<div class="pc-div"></div><div class="pc-lbl" style="margin-bottom:6px">También vencen pronto</div>
-      ${otrosUrgentes.map(a => `<button class="pc-urg" data-accion="${a.tipo === 'fijo' ? 'modal' : 'pagar'}" ${a.tipo === 'fijo' ? 'data-tipo="recurrente"' : ''} data-id="${a.id}">
+      ${otrosUrgentes.map(a => `<button class="pc-urg" data-accion="${a.tipo === 'fijo' ? 'modal' : 'pagar'}" ${a.tipo === 'fijo' ? `data-tipo="fijo" data-pre="${a.fecha}"` : ''} data-id="${a.id}">
         <span>${esc(a.titulo)}<small>${a.vencido ? 'Vencido' : diasHasta(a.fecha, hoy) <= 0 ? 'Hoy' : `${DIAS[deISO(a.fecha).getDay()]} ${fechaCorta(a.fecha)}`}</small></span><b>${dinero(a.monto)}</b></button>`).join('')}` : ''}
     <div class="pc-div"></div>
     <div class="mini">${segundo}${tercero}</div>
-    ${p.tipo === 'fijo' ? '' : `<button class="pc-btn" data-accion="pagar" data-id="${p.id}">${ic('pago')} Registrar pago</button>`}
+    ${p.tipo === 'fijo'
+      ? `<button class="pc-btn" data-accion="modal" data-tipo="fijo" data-id="${p.id}" data-pre="${p.fecha}">${ic('check')} Ya lo pagué</button>`
+      : `<button class="pc-btn" data-accion="pagar" data-id="${p.id}">${ic('pago')} Registrar pago</button>`}
   </section>`;
 }
 
@@ -183,7 +185,8 @@ export function filaAgenda(a, hoy = hoyISO()) {
   const estado = a.vencido ? '<span class="chip bad">Vencido</span>'
     : u === 'urgente' ? `<span class="chip bad">${dias <= 0 ? 'Hoy' : dias === 1 ? 'Mañana' : `En ${dias} días`}</span>`
     : u === 'pronto' ? `<span class="chip warn">En ${dias} días</span>` : '';
-  const accion = a.tipo === 'fijo' ? 'data-accion="modal" data-tipo="recurrente"' : 'data-accion="pagar"';
+  // Pago fijo: se abre "Ya lo pagué" (el de ese mes); desde ahí se puede editar el pago fijo
+  const accion = a.tipo === 'fijo' ? `data-accion="modal" data-tipo="fijo" data-pre="${a.fecha}"` : 'data-accion="pagar"';
   return `<button class="row ${u ? `barra-${u}` : ''}" ${accion} data-id="${a.id}">
     ${tile(icono, u === 'urgente' ? 'bad' : u === 'pronto' ? 'oro' : '')}
     <span class="rt"><b>${esc(a.titulo)}</b><small>${estado}${fechaCorta(a.fecha)} · ${esc(a.detalle)}</small></span>

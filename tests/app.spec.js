@@ -347,3 +347,18 @@ test('movimientos: los gastos siempre salen con signo menos, aunque haya varios 
   expect(malos).toEqual([]);
   expect(errores).toEqual([]);
 });
+
+test('pago fijo: "Ya lo pagué" lo anota y deja de estar pendiente este mes', async ({ page }) => {
+  const errores = await conEjemplo(page);
+  const fila = page.locator('[data-tipo="fijo"]').first();
+  await expect(fila).toBeVisible();
+  const fechaAntes = await fila.getAttribute('data-pre');
+  const id = await fila.getAttribute('data-id');
+  await fila.click();
+  await page.locator('form[data-form=fijo]').getByRole('button', { name: 'Ya lo pagué' }).click();
+  await expect(page.locator('#aviso, .aviso, body')).toContainText('pagado');
+  // Si sigue en la agenda, ya es el del mes siguiente
+  const despues = page.locator(`[data-tipo="fijo"][data-id="${id}"]`);
+  if (await despues.count()) expect(await despues.first().getAttribute('data-pre')).not.toBe(fechaAntes);
+  expect(errores).toEqual([]);
+});

@@ -41,6 +41,9 @@ function armarRecordatorio(pagos, hoy, avisados, pagados) {
     var u4 = (String(p.titulo).match(/(\d{4})\s*$/) || [])[1];
     // Si ya llegó un pago a esa tarjeta en los últimos 25 días, no se avisa (la agenda puede estar vieja)
     if (u4 && pagados[u4] && diasHasta_(pagados[u4], p.fecha) <= 25) return false;
+    // Un pago fijo (cuchubal, pago a mamá...) que ya pasó: la app lo anota como pagado en su día; si la agenda está
+    // vieja, no se avisa como vencido
+    if (p.tipo === 'fijo' && diasHasta_(hoy, p.fecha) < 0) return false;
     return etapaAviso(p, hoy) !== null;
   });
   if (!urgentes.length) return null;

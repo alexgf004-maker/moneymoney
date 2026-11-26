@@ -49,3 +49,9 @@ test('imagen grande según el caso', () => {
   assert.equal(armarRecordatorio([p('a', 'Visa ···1111', '2026-11-16', 50), p('b', 'BAC ···2222', '2026-11-17', 40)], '2026-11-16', {}).imagen, 'aviso-urgentes.jpg');
   assert.equal(armarRecordatorio([p('a', 'Visa ···1111', '2026-11-10', 50), p('b', 'BAC ···2222', '2026-11-17', 40)], '2026-11-16', {}).imagen, 'aviso-vencido.jpg');
 });
+
+test('un pago fijo que ya pasó no se avisa como vencido (la app lo anota pagado en su día)', () => {
+  const fijo = p('f', 'Cuchubal', '2026-11-20', 60, { tipo: 'fijo', minimo: null });
+  assert.equal(armarRecordatorio([fijo], '2026-11-22', {}), null);
+  assert.equal(armarRecordatorio([fijo], '2026-11-20', {}).titulo, 'Hoy vence Cuchubal');
+});

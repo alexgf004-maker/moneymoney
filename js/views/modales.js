@@ -10,7 +10,7 @@ import { hoyISO, fechaCorta } from '../domain/fechas.js';
 // Ventana con forma de hoja que sube desde abajo
 export function vistaModal() {
   const m = ui.modal;
-  const fn = m && { movimiento, tarjeta, prestamo, pagar, recurrente, cuenta, regla, tabla, plan, compartir, mover }[m.tipo];
+  const fn = m && { movimiento, tarjeta, prestamo, pagar, recurrente, cuenta, regla, tabla, plan, compartir, mover, fijo }[m.tipo];
   if (!fn) return '';
   const { titulo, cuerpo } = fn(m);
   return `<div class="hoja-fondo" data-accion="cerrar-fondo">
@@ -28,6 +28,22 @@ const cats = lista => lista.map(c => [c.id, c.nombre, c.icono]);
 const TIPOS_MOV = [['gasto', 'Gasto', 'cat-compras'], ['ingreso', 'Ingreso', 'ingreso'], ['pago', 'Pago deuda', 'pago'], ['reembolso', 'Devolución', 'devolucion']];
 
 // revision: id de un correo descartado (Más > Correos revisados), para anotarlo a mano con sus datos
+// "Ya lo pagué" de un pago fijo (cuchubal, pago a mamá...): anota el de ese mes. pre = fecha en que tocaba
+function fijo({ id, pre }) {
+  const r = obtener('recurrentes', id);
+  if (!r) return { titulo: 'Pago fijo', cuerpo: '<p class="mu">Ya no existe este pago fijo.</p>' };
+  const fecha = pre || hoyISO();
+  const cuerpo = `<form data-form="fijo" data-id="${esc(id)}" data-fecha="${esc(fecha)}">
+    <p class="mu" style="margin:0 0 6px">${esc(r.nombre)} · el de ${esc(fechaCorta(fecha))}</p>
+    <label class="monto"><span>$</span>${entrada('monto', Number(r.monto).toFixed(2), { tipo: 'number', paso: '0.01', min: 0, extra: 'aria-label="Monto"' })}</label>
+    ${campo('Pagado con', selector('cuentaGasto', opcionesPagoCon(), r.cuentaId || 'efectivo'))}
+    ${campo('Fecha en que lo pagaste', entrada('fecha', hoyISO(), { tipo: 'date', max: hoyISO() }))}
+    <small class="mu">Queda anotado como pagado y el próximo aviso es el del otro mes.</small>
+    <div class="hoja-pie"><button type="button" class="btn sec" data-accion="modal" data-tipo="recurrente" data-id="${esc(id)}">${ic('editar')} Editar</button><button type="submit" class="btn">${ic('check')} Ya lo pagué</button></div>
+  </form>`;
+  return { titulo: 'Pago fijo', cuerpo };
+}
+
 // Pasar dinero de una cuenta a otra (Agrícola a Binance, retiro de cajero a efectivo). pre = cuenta de donde sale
 function mover({ id, pre }) {
   const m = id ? obtener('movimientos', id) : null;
