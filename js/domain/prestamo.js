@@ -59,7 +59,11 @@ export function estadoPrestamo(p, movs, hoy) {
   const pagadas = filas.filter(f => f.fecha <= hoy);
   const ultima = pagadas[pagadas.length - 1];
   const proxima = filas.find(f => f.fecha > hoy) || null;
-  const saldo = ultima ? ultima.saldo : r2(p.monto - sumar(extrasDe(p, movs).filter(e => e.fecha <= hoy).map(e => e.monto)));
+  // La tabla aplica cada abono extra en la cuota siguiente; los abonos hechos después de la última cuota pagada
+  // ya bajaron la deuda hoy, así que se restan aquí (si no, el abono de hoy no se vería hasta la próxima cuota)
+  const desde = ultima ? ultima.fecha : '';
+  const abonosRecientes = sumar(extrasDe(p, movs).filter(e => e.fecha > desde && e.fecha <= hoy).map(e => e.monto));
+  const saldo = r2(Math.max(0, (ultima ? ultima.saldo : p.monto) - abonosRecientes));
   const original = tablaPagos(p);
   // ¿Ya se registró el pago de la cuota de este mes?
   const mesProxima = proxima?.fecha.slice(0, 7);

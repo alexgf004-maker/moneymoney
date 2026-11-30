@@ -502,3 +502,16 @@ test('pago fijo ya pagado este mes: la agenda pasa al del mes siguiente', () => 
   // Y la app no lo vuelve a anotar en su día
   assert.equal(recurrentesPendientes([r], new Set(['rec_cu_2026-10', 'rec_cu_2026-11']), '2026-11-28').length, 0);
 });
+
+test('préstamo: un abono a capital baja la deuda el mismo día, no hasta la próxima cuota', async () => {
+  const { estadoPrestamo } = await import('../js/domain/prestamo.js');
+  const p = { id: 'p', monto: 7500, tasaAnual: 12.45, plazoMeses: 60, cuota: 180.93, fechaPrimerPago: '2026-08-27' };
+  const antes = estadoPrestamo(p, [], '2026-11-30');
+  const abono = { id: 'a', tipo: 'pago', cuentaId: 'p', monto: 200, fecha: '2026-11-30', extra: true };
+  const despues = estadoPrestamo(p, [abono], '2026-11-30');
+  assert.equal(despues.saldo, Math.round((antes.saldo - 200) * 100) / 100);
+  // Y en la cuota siguiente ya viene incluido en la tabla (no se resta dos veces)
+  const enDiciembre = estadoPrestamo(p, [abono], '2026-12-28');
+  const sinAbonoDic = estadoPrestamo(p, [], '2026-12-28');
+  assert.ok(sinAbonoDic.saldo - enDiciembre.saldo > 199 && sinAbonoDic.saldo - enDiciembre.saldo < 205);
+});
