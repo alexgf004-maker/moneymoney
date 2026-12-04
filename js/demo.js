@@ -23,7 +23,9 @@ export function datosEjemplo() {
   ];
   const movimientos = compras.map(([comercio, monto, cuentaId, haceDias], i) => {
     return {
-      id: `mdemo${i}`, fecha: sumarDias(hoy, -haceDias), monto, tipo: 'gasto', cuentaId, comercio,
+      // Las de este mes (menos de 20 días) se quedan dentro del mes aunque hoy sea día 1 o 2, para que el ejemplo
+      // siempre tenga gastos del mes (y hormiga) que mostrar
+      id: `mdemo${i}`, fecha: sumarDias(hoy, -(haceDias < 20 ? Math.min(haceDias, dHoy - 1) : haceDias)), monto, tipo: 'gasto', cuentaId, comercio,
       categoriaId: categorizar(comercio).categoriaId, origen: cuentaId === 'efectivo' ? 'manual' : 'correo',
       revisar: comercio === 'ALMACEN XYZ',
     };

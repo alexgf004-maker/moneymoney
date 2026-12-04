@@ -515,3 +515,17 @@ test('préstamo: un abono a capital baja la deuda el mismo día, no hasta la pr�
   const sinAbonoDic = estadoPrestamo(p, [], '2026-12-28');
   assert.ok(sinAbonoDic.saldo - enDiciembre.saldo > 199 && sinAbonoDic.saldo - enDiciembre.saldo < 205);
 });
+
+test('pago que solo dice el banco destino: va a tu tarjeta de ese banco y sale de tu cuenta del banco de origen', async () => {
+  const { procesarEntrante, esDuplicado } = await import('../js/domain/entrantes.js');
+  const tarjetas = [{ id: 'emma', banco: 'credicomer', ultimos4: '4110' }, { id: 'cus', banco: 'cuscatlan', ultimos4: '7915' }];
+  const cuentas = [{ id: 'efectivo', tipo: 'efectivo' }, { id: 'agr', tipo: 'banco', banco: 'agricola', cuenta4: '9050' }];
+  const m = procesarEntrante({ id: 'x', tipo: 'pago', monto: 38.69, fecha: '2026-12-04', banco: 'credicomer', porBanco: true, origenBanco: 'agricola' }, { tarjetas, reglas: [], cuentas });
+  assert.equal(m.cuentaId, 'emma');
+  assert.equal(m.desdeId, 'agr');
+  assert.equal(m.ultimos4, '4110');
+  assert.equal(m.revisar, false);
+  // Si también llega el aviso del banco de la tarjeta (con dígitos), no se anota dos veces
+  const otro = procesarEntrante({ id: 'y', tipo: 'pago', monto: 38.69, fecha: '2026-12-04', banco: 'credicomer', ultimos4: '4110' }, { tarjetas, reglas: [], cuentas });
+  assert.equal(esDuplicado(otro, [m]), true);
+});

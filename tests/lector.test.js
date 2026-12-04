@@ -321,3 +321,23 @@ test('Agrícola: código de retiro de efectivo sin tarjeta sale de tu cuenta', (
   assert.equal(r.desdeCuenta, true);
   assert.equal(r.banco, 'agricola');
 });
+
+test('Agrícola: comprobante de pago a tarjeta de otro banco (Transfer365, sin dígitos de tarjeta)', () => {
+  const r = leerCorreo({
+    de: 'transacciones@bancoagricola.com',
+    asunto: 'Transfer365 - Notificación de Abono Pago de Tarjeta',
+    cuerpo: `<p><b>Estimado(a) JUAN PEREZ.</b></p><p>Por este medio deseamos informarte que tu Abono por Pago de Tarjeta se ha aplicado satisfactoriamente.</p>
+      <p><b>Datos de la operación:</b></p><ul><li>ID: <b>1416738101</b></li><li>Fecha y hora: <b>20261204 034220</b></li><li>Institución destino: <b>CREDICOMER</b></li>
+      <li>Monto:<b>38.69</b></li><li>Nombre del beneficiario: <b>Juan Perez</b></li></ul><p>Atentamente, Banco Agrícola</p>`,
+    fecha: '2026-12-04',
+  });
+  assert.equal(r.tipo, 'pago');
+  assert.equal(r.monto, 38.69);
+  assert.equal(r.fecha, '2026-12-04');
+  assert.equal(r.banco, 'credicomer');
+  assert.equal(r.porBanco, true);
+  assert.equal(r.origenBanco, 'agricola');
+  const cus = leerCorreo({ de: 'transacciones@bancoagricola.com', asunto: 'Transfer365 - Notificación de Abono Pago de Tarjeta',
+    cuerpo: 'Tu Abono por Pago de Tarjeta se ha aplicado. Institución destino: B.CUSCATLAN\nMonto:129.11', fecha: '2026-11-15' });
+  assert.equal(cus.banco, 'cuscatlan');
+});

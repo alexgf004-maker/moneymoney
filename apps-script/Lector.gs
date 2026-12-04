@@ -187,6 +187,19 @@ function lectorDetalles(texto) {
 }
 
 // Cuscatlán: pago de servicio con una tarjeta. Si lo pagado es otra tarjeta, es un pago a esa tarjeta.
+// Agrícola: "Transfer365 - Notificación de Abono Pago de Tarjeta" (pagaste una tarjeta de otro banco desde tu cuenta).
+// No trae los dígitos de la tarjeta, solo el banco destino: la app lo asigna a tu tarjeta de ese banco si tienes una.
+function lectorAbonoTarjeta(texto) {
+  if (!/abono (?:por )?pago de tarjeta/i.test(texto)) return null;
+  var destino = (texto.match(/instituci[oó]n destino[\s:|]*([^\n|]{2,40})/i) || [])[1] || '';
+  var banco = null;
+  for (var i = 0; i < BANCOS.length; i++) if (BANCOS[i].texto.test(destino) || new RegExp(BANCOS[i].id, 'i').test(destino.replace(/[^A-Za-z]/g, ''))) { banco = BANCOS[i].id; break; }
+  var monto = buscarMonto(texto);
+  if (!banco || !monto) return null;
+  var f = texto.match(/fecha y hora[\s:|]*(\d{4})(\d{2})(\d{2})\b/i);
+  return { tipo: 'pago', monto: monto, ultimos4: null, comercio: null, fecha: f ? f[1] + '-' + f[2] + '-' + f[3] : fechaEtiquetada(texto, ['fecha y hora', 'fecha']), origen4: null, banco: banco, porBanco: true, confianza: 'alta' };
+}
+
 // Agrícola: "has generado un código de retiro de efectivo sin tarjeta" (dinero que sale de tu cuenta, p. ej. para
 // que alguien lo retire en un cajero). No trae tarjeta: la app lo anota en tu cuenta de ese banco.
 function lectorRetiroSinTarjeta(texto) {
@@ -280,7 +293,7 @@ function analizarCorreo(correo) {
     datos = lectorEstado(texto, correo.asunto);
     if (!datos.fechaCorte || datos.contado === null) return nada('estado-incompleto');
   } else {
-    datos = lectorRetiroSinTarjeta(texto) || lectorServicio(texto) || lectorDetalles(texto) || (banco && banco.leer && banco.leer(texto)) || lectorTransaccion(texto);
+    datos = lectorAbonoTarjeta(texto) || lectorRetiroSinTarjeta(texto) || lectorServicio(texto) || lectorDetalles(texto) || (banco && banco.leer && banco.leer(texto)) || lectorTransaccion(texto);
     if (!datos) {
       // Transferencias, abonos y pagos desde la cuenta de banco: se ignoran a propósito (no son de tarjeta)
       if (/transferencia|env[ií]o de dinero|pago a terceros|abono a (tu|su) cuenta|dep[oó]sito|cuenta de ahorro|cuenta corriente|pago de servicio/i.test(texto)) return nada('transferencia');
@@ -289,7 +302,8 @@ function analizarCorreo(correo) {
       return nada(PALABRAS_TRANSACCION.test(texto) && tieneDatos ? 'sin-movimiento' : 'aviso');
     }
     // Un movimiento real siempre dice con qué tarjeta: sin dígitos es publicidad u otro aviso
-    if (!datos.ultimos4 && !datos.desdeCuenta) {
+    if (datos.porBanco) datos.origenBanco = deBanco; // el banco desde cuya cuenta salió el pago
+    if (!datos.ultimos4 && !datos.desdeCuenta && !datos.porBanco) {
       // Transfer365 o transferencia desde tu cuenta: el pago a la tarjeta lo registra el aviso del banco que lo recibe
       if (/transfer365|transferencia|cuenta origen|desde tu cuenta|desde su cuenta/i.test(texto)) return nada('transferencia', datos.monto);
       return nada('sin-tarjeta', datos.monto);

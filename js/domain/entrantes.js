@@ -40,10 +40,19 @@ export function procesarEntrante(entrante, { tarjetas, reglas, cuentas = [] }) {
       ultimos4: null, origen4: null, debito: false, revisar: !cuenta,
     };
   }
-  const tarjeta = buscarTarjeta(entrante, tarjetas);
-  const desde = entrante.origen4
+  let tarjeta = buscarTarjeta(entrante, tarjetas);
+  let desde = entrante.origen4
     ? cuentas.find(c => c.cuenta4 === entrante.origen4) || tarjetas.find(t => t.ultimos4 === entrante.origen4 && t.id !== tarjeta?.id) || null
     : null;
+  // Pago que solo dice a qué banco fue (comprobante Transfer365 de Agrícola): tu única tarjeta de ese banco, y tu
+  // única cuenta del banco desde donde salió
+  if (entrante.porBanco) {
+    const idsCuentas = new Set(cuentas.map(c => c.id));
+    const delBanco = tarjetas.filter(t => !idsCuentas.has(t.id) && t.banco === entrante.banco);
+    if (!tarjeta && delBanco.length === 1) tarjeta = delBanco[0];
+    const origen = cuentas.filter(c => c.tipo !== 'efectivo' && c.banco === entrante.origenBanco);
+    if (!desde && origen.length === 1) desde = origen[0];
+  }
   const tipo = entrante.tipo || 'gasto';
   const { categoriaId, segura } = tipo === 'gasto'
     ? categorizar(entrante.comercio, reglas)
@@ -59,7 +68,7 @@ export function procesarEntrante(entrante, { tarjetas, reglas, cuentas = [] }) {
     desdeId: desde?.id || null,
     origen: 'correo',
     banco: entrante.banco,
-    ultimos4: entrante.ultimos4 || null,
+    ultimos4: entrante.ultimos4 || tarjeta?.ultimos4 || null, // así se reconoce si llega también el aviso del otro banco
     origen4: entrante.origen4 || null,
     debito: !!entrante.debito,
     // Se marca para revisar si algo no quedó claro: tarjeta desconocida, categoría adivinada o lectura dudosa
